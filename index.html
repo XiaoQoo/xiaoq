@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄时钟</title>
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  --focus: #e74c3c;
+  --focus-light: #fce4e4;
+  --break: #2ecc71;
+  --break-light: #e4fce9;
+  --bg: #f8f9fa;
+  --card: #ffffff;
+  --text: #2c3e50;
+  --text-secondary: #7f8c8d;
+  --border: #e9ecef;
+  --shadow: 0 2px 12px rgba(0,0,0,0.08);
+  --radius: 16px;
+  --transition: 0.25s ease;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 24px;
+}
+
+.app {
+  max-width: 680px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 28px;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+}
+
+/* Timer */
+.timer-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.phase-label {
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  padding: 6px 18px;
+  border-radius: 20px;
+  transition: var(--transition);
+}
+
+.phase-label.focus {
+  background: var(--focus-light);
+  color: var(--focus);
+}
+
+.phase-label.break {
+  background: var(--break-light);
+  color: var(--break);
+}
+
+.timer-ring {
+  position: relative;
+  width: 260px;
+  height: 260px;
+}
+
+.timer-ring svg {
+  transform: rotate(-90deg);
+  width: 100%;
+  height: 100%;
+}
+
+.timer-ring .bg-circle {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 8;
+}
+
+.timer-ring .progress-circle {
+  fill: none;
+  stroke: var(--focus);
+  stroke-width: 8;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear, stroke var(--transition);
+}
+
+.timer-ring .progress-circle.break-mode {
+  stroke: var(--break);
+}
+
+.time-display {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 56px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -2px;
+}
+
+.timer-buttons {
+  display: flex;
+  gap: 12px;
+}
+
+.btn {
+  padding: 10px 24px;
+  border: none;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn:active {
+  transform: scale(0.96);
+}
+
+.btn-primary {
+  background: var(--focus);
+  color: white;
+}
+
+.btn-primary:hover {
+  background: #c0392b;
+}
+
+.btn-paused {
+  background: #f39c12;
+}
+
+.btn-paused:hover {
+  background: #e67e22;
+}
+
+.btn-secondary {
+  background: var(--border);
+  color: var(--text);
+}
+
+.btn-secondary:hover {
+  background: #dde1e5;
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+
+.pomodoro-count {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--border);
+  transition: var(--transition);
+}
+
+.dot.done {
+  background: var(--focus);
+}
+
+/* Panels row */
+.panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.panel-title {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-secondary);
+  margin-bottom: 16px;
+}
+
+/* Tasks */
+.task-input-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.task-input-row input {
+  flex: 1;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 14px;
+  outline: none;
+  transition: var(--transition);
+}
+
+.task-input-row input:focus {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-light);
+}
+
+.task-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.task-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--bg);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: var(--transition);
+  border: 2px solid transparent;
+}
+
+.task-item:hover {
+  border-color: var(--border);
+}
+
+.task-item.active {
+  border-color: var(--focus);
+  background: var(--focus-light);
+}
+
+.task-item.completed {
+  opacity: 0.5;
+}
+
+.task-item.completed .task-name {
+  text-decoration: line-through;
+}
+
+.task-name {
+  flex: 1;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-pomos {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.task-del {
+  background: none;
+  border: none;
+  color: #bdc3c7;
+  cursor: pointer;
+  font-size: 18px;
+  padding: 0 4px;
+  line-height: 1;
+  transition: var(--transition);
+}
+
+.task-del:hover {
+  color: var(--focus);
+}
+
+/* Settings */
+.setting-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.setting-row label {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.setting-row input[type="range"] {
+  width: 140px;
+  accent-color: var(--focus);
+}
+
+.setting-value {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  min-width: 48px;
+  text-align: right;
+}
+
+/* Stats */
+.stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.stat-card {
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 16px;
+  text-align: center;
+}
+
+.stat-card .stat-num {
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--focus);
+}
+
+.stat-card .stat-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+@media (max-width: 600px) {
+  .panels {
+    grid-template-columns: 1fr;
+  }
+  .timer-ring {
+    width: 220px;
+    height: 220px;
+  }
+  .time-display {
+    font-size: 44px;
+  }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Timer -->
+  <div class="card timer-section">
+    <div class="phase-label focus" id="phaseLabel">专注中</div>
+    <div class="timer-ring">
+      <svg viewBox="0 0 100 100">
+        <circle class="bg-circle" cx="50" cy="50" r="44"/>
+        <circle class="progress-circle" id="progressCircle" cx="50" cy="50" r="44"
+          stroke-dasharray="276.46" stroke-dashoffset="0"/>
+      </svg>
+      <div class="time-display" id="timeDisplay">25:00</div>
+    </div>
+    <div class="pomodoro-count" id="pomodoroDots"></div>
+    <div class="timer-buttons">
+      <button class="btn btn-primary" id="btnStart">▶ 开始</button>
+      <button class="btn btn-secondary" id="btnReset">↺ 重置</button>
+    </div>
+  </div>
+
+  <!-- Panels -->
+  <div class="panels">
+    <!-- Tasks -->
+    <div class="card">
+      <div class="panel-title">任务列表</div>
+      <div class="task-input-row">
+        <input type="text" id="taskInput" placeholder="添加任务..." maxlength="80">
+        <button class="btn btn-primary btn-sm" id="btnAddTask">添加</button>
+      </div>
+      <ul class="task-list" id="taskList"></ul>
+    </div>
+
+    <!-- Settings + Stats -->
+    <div class="card">
+      <div class="panel-title">设置</div>
+      <div class="setting-row">
+        <label>专注时长</label>
+        <input type="range" id="focusDuration" min="5" max="60" value="25" step="1">
+        <span class="setting-value" id="focusVal">25 分钟</span>
+      </div>
+      <div class="setting-row">
+        <label>休息时长</label>
+        <input type="range" id="breakDuration" min="1" max="30" value="5" step="1">
+        <span class="setting-value" id="breakVal">5 分钟</span>
+      </div>
+      <div class="setting-row">
+        <label>长休息间隔</label>
+        <input type="range" id="longBreakInterval" min="2" max="6" value="4" step="1">
+        <span class="setting-value" id="longIntervalVal">4 个番茄</span>
+      </div>
+      <div class="setting-row">
+        <label>长休息时长</label>
+        <input type="range" id="longBreakDuration" min="5" max="45" value="15" step="1">
+        <span class="setting-value" id="longBreakVal">15 分钟</span>
+      </div>
+
+      <div class="panel-title" style="margin-top: 20px;">统计</div>
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-num" id="statToday">0</div>
+          <div class="stat-label">今日番茄</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" id="statWeek">0</div>
+          <div class="stat-label">本周番茄</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── State ──
+const STATE_KEY = 'pomodoro_state';
+const PHASES = { FOCUS: 'focus', BREAK: 'break', LONG_BREAK: 'longBreak' };
+let state = loadState();
+
+function defaultState() {
+  return {
+    settings: { focusDuration: 25, breakDuration: 5, longBreakInterval: 4, longBreakDuration: 15 },
+    tasks: [],
+    activeTaskId: null,
+    logs: [],
+    currentPomodoros: 0,
+    phase: PHASES.FOCUS,
+    timeLeft: 25 * 60,
+    totalTime: 25 * 60,
+    running: false,
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STATE_KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      s.settings = Object.assign(defaultState().settings, s.settings || {});
+      s.tasks = s.tasks || [];
+      s.logs = s.logs || [];
+      if (s.timeLeft == null) s.timeLeft = s.settings.focusDuration * 60;
+      if (s.totalTime == null) s.totalTime = s.settings.focusDuration * 60;
+      if (!s.phase) s.phase = PHASES.FOCUS;
+      s.running = false; // never resume timer on reload
+      if (s.currentPomodoros == null) s.currentPomodoros = 0;
+      if (s.activeTaskId == null) s.activeTaskId = null;
+      return s;
+    }
+  } catch (_) {}
+  return defaultState();
+}
+
+function saveState() {
+  localStorage.setItem(STATE_KEY, JSON.stringify(state));
+}
+
+// ── DOM refs ──
+const $timeDisplay = document.getElementById('timeDisplay');
+const $phaseLabel = document.getElementById('phaseLabel');
+const $progressCircle = document.getElementById('progressCircle');
+const $btnStart = document.getElementById('btnStart');
+const $btnReset = document.getElementById('btnReset');
+const $pomodoroDots = document.getElementById('pomodoroDots');
+const $taskInput = document.getElementById('taskInput');
+const $taskList = document.getElementById('taskList');
+const $btnAddTask = document.getElementById('btnAddTask');
+const $statToday = document.getElementById('statToday');
+const $statWeek = document.getElementById('statWeek');
+
+// Settings sliders
+const sliders = {
+  focusDuration: document.getElementById('focusDuration'),
+  breakDuration: document.getElementById('breakDuration'),
+  longBreakInterval: document.getElementById('longBreakInterval'),
+  longBreakDuration: document.getElementById('longBreakDuration'),
+};
+
+const sliderLabels = {
+  focusDuration: document.getElementById('focusVal'),
+  breakDuration: document.getElementById('breakVal'),
+  longBreakInterval: document.getElementById('longIntervalVal'),
+  longBreakDuration: document.getElementById('longBreakVal'),
+};
+
+let timerInterval = null;
+const CIRCUMFERENCE = 2 * Math.PI * 44;
+
+// ── Init ──
+function init() {
+  sliders.focusDuration.value = state.settings.focusDuration;
+  sliders.breakDuration.value = state.settings.breakDuration;
+  sliders.longBreakInterval.value = state.settings.longBreakInterval;
+  sliders.longBreakDuration.value = state.settings.longBreakDuration;
+  updateSliderLabels();
+
+  if (!state.running) {
+    resetTimerToPhase();
+  }
+
+  renderTimer();
+  renderPhase();
+  renderDots();
+  renderTasks();
+  renderStats();
+  updateStartButton();
+  requestNotificationPermission();
+}
+
+function resetTimerToPhase() {
+  if (state.phase === PHASES.FOCUS) {
+    state.totalTime = state.settings.focusDuration * 60;
+  } else if (state.phase === PHASES.LONG_BREAK) {
+    state.totalTime = state.settings.longBreakDuration * 60;
+  } else {
+    state.totalTime = state.settings.breakDuration * 60;
+  }
+  state.timeLeft = state.totalTime;
+}
+
+// ── Timer ──
+function renderTimer() {
+  const m = Math.floor(state.timeLeft / 60);
+  const s = state.timeLeft % 60;
+  $timeDisplay.textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+
+  const fraction = state.totalTime > 0 ? state.timeLeft / state.totalTime : 1;
+  const offset = CIRCUMFERENCE * (1 - fraction);
+  $progressCircle.setAttribute('stroke-dashoffset', offset.toFixed(2));
+}
+
+function renderPhase() {
+  const isFocus = state.phase === PHASES.FOCUS;
+
+  if (isFocus) {
+    $phaseLabel.textContent = '专注中';
+  } else if (state.phase === PHASES.LONG_BREAK) {
+    $phaseLabel.textContent = '长休息';
+  } else {
+    $phaseLabel.textContent = '休息中';
+  }
+
+  $phaseLabel.classList.toggle('focus', isFocus);
+  $phaseLabel.classList.toggle('break', !isFocus);
+  $progressCircle.classList.toggle('break-mode', !isFocus);
+
+  document.documentElement.style.setProperty('--focus', isFocus ? '#e74c3c' : '#2ecc71');
+  document.documentElement.style.setProperty('--focus-light', isFocus ? '#fce4e4' : '#e4fce9');
+}
+
+function renderDots() {
+  const interval = state.settings.longBreakInterval;
+  const count = state.currentPomodoros % interval;
+  let html = '';
+  for (let i = 0; i < interval; i++) {
+    html += `<span class="dot${i < count ? ' done' : ''}"></span>`;
+  }
+  $pomodoroDots.innerHTML = html;
+}
+
+function updateStartButton() {
+  $btnStart.textContent = state.running ? '⏸ 暂停' : '▶ 开始';
+  $btnStart.classList.toggle('btn-paused', state.running);
+}
+
+function startTimer() {
+  state.running = true;
+  updateStartButton();
+  saveState();
+
+  timerInterval = setInterval(() => {
+    state.timeLeft--;
+    if (state.timeLeft <= 0) {
+      completePhase();
+    }
+    renderTimer();
+  }, 1000);
+}
+
+function stopTimer() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+  state.running = false;
+}
+
+function pauseTimer() {
+  stopTimer();
+  updateStartButton();
+  saveState();
+}
+
+function resetTimer() {
+  stopTimer();
+  resetTimerToPhase();
+  renderTimer();
+  renderPhase();
+  updateStartButton();
+  saveState();
+}
+
+function todayStr() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function completePhase() {
+  stopTimer();
+
+  playSound();
+  notify();
+
+  if (state.phase === PHASES.FOCUS) {
+    state.currentPomodoros++;
+    const today = todayStr();
+    let log = state.logs.find(l => l.date === today);
+    if (log) {
+      log.count++;
+    } else {
+      state.logs.push({ date: today, count: 1 });
+    }
+
+    if (state.activeTaskId) {
+      const task = state.tasks.find(t => t.id === state.activeTaskId);
+      if (task) {
+        task.completedPomos = (task.completedPomos || 0) + 1;
+      }
+    }
+
+    if (state.currentPomodoros % state.settings.longBreakInterval === 0) {
+      state.phase = PHASES.LONG_BREAK;
+      state.totalTime = state.settings.longBreakDuration * 60;
+    } else {
+      state.phase = PHASES.BREAK;
+      state.totalTime = state.settings.breakDuration * 60;
+    }
+  } else {
+    state.phase = PHASES.FOCUS;
+    state.totalTime = state.settings.focusDuration * 60;
+  }
+
+  state.timeLeft = state.totalTime;
+  renderTimer();
+  renderPhase();
+  renderDots();
+  renderTasks();
+  renderStats();
+  updateStartButton();
+  saveState();
+}
+
+// ── Sound ──
+let audioCtx = null;
+
+function playSound() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    const notes = [523.25, 659.25, 783.99];
+    const now = audioCtx.currentTime;
+    notes.forEach((freq, i) => {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      o.type = 'sine';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.3, now + i * 0.15);
+      g.gain.exponentialRampToValueAtTime(0.01, now + i * 0.15 + 0.3);
+      o.start(now + i * 0.15);
+      o.stop(now + i * 0.15 + 0.3);
+    });
+  } catch (_) {}
+}
+
+// ── Notification ──
+function requestNotificationPermission() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+}
+
+function notify() {
+  if ('Notification' in window && Notification.permission === 'granted') {
+    const body = state.phase === PHASES.FOCUS
+      ? '太棒了！休息一下吧 ☕'
+      : '休息结束，开始新的番茄 🍅';
+    new Notification('番茄时钟', { body, icon: '🍅' });
+  }
+}
+
+// ── Tasks ──
+function renderTasks() {
+  $taskList.innerHTML = '';
+  state.tasks.forEach(task => {
+    const li = document.createElement('li');
+    li.className = 'task-item';
+    if (task.id === state.activeTaskId) li.classList.add('active');
+    if (task.completed) li.classList.add('completed');
+
+    li.innerHTML = `
+      <span class="task-name">${escapeHtml(task.name)}</span>
+      <span class="task-pomos">🍅 ${task.completedPomos || 0}/${task.estimatedPomos || 1}</span>
+      <button class="task-del" data-action="delete" data-id="${task.id}">×</button>
+    `;
+
+    li.addEventListener('click', (e) => {
+      if (e.target.dataset.action === 'delete') {
+        deleteTask(task.id);
+        return;
+      }
+      if (!task.completed) {
+        state.activeTaskId = state.activeTaskId === task.id ? null : task.id;
+        saveState();
+        renderTasks();
+      }
+    });
+
+    $taskList.appendChild(li);
+  });
+}
+
+const ESCAPE_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+function escapeHtml(str) {
+  return str.replace(/[&<>"']/g, m => ESCAPE_MAP[m]);
+}
+
+function addTask() {
+  const name = $taskInput.value.trim();
+  if (!name) return;
+  state.tasks.push({
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    name,
+    completed: false,
+    completedPomos: 0,
+    estimatedPomos: 1,
+    createdAt: Date.now(),
+  });
+  $taskInput.value = '';
+  saveState();
+  renderTasks();
+}
+
+function deleteTask(id) {
+  state.tasks = state.tasks.filter(t => t.id !== id);
+  if (state.activeTaskId === id) state.activeTaskId = null;
+  saveState();
+  renderTasks();
+}
+
+// ── Stats ──
+function renderStats() {
+  const today = todayStr();
+  const todayLog = state.logs.find(l => l.date === today);
+  $statToday.textContent = todayLog ? todayLog.count : 0;
+
+  const now = new Date();
+  const dayOfWeek = now.getDay();
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
+  const mondayStr = monday.toISOString().slice(0, 10);
+  const weekCount = state.logs
+    .filter(l => l.date >= mondayStr)
+    .reduce((sum, l) => sum + l.count, 0);
+  $statWeek.textContent = weekCount;
+}
+
+// ── Settings ──
+function updateSliderLabels() {
+  sliderLabels.focusDuration.textContent = sliders.focusDuration.value + ' 分钟';
+  sliderLabels.breakDuration.textContent = sliders.breakDuration.value + ' 分钟';
+  sliderLabels.longBreakInterval.textContent = sliders.longBreakInterval.value + ' 个番茄';
+  sliderLabels.longBreakDuration.textContent = sliders.longBreakDuration.value + ' 分钟';
+}
+
+function onSettingsChange() {
+  state.settings.focusDuration = parseInt(sliders.focusDuration.value, 10);
+  state.settings.breakDuration = parseInt(sliders.breakDuration.value, 10);
+  state.settings.longBreakInterval = parseInt(sliders.longBreakInterval.value, 10);
+  state.settings.longBreakDuration = parseInt(sliders.longBreakDuration.value, 10);
+  updateSliderLabels();
+
+  if (!state.running) {
+    resetTimerToPhase();
+    renderTimer();
+    renderPhase();
+  }
+  renderDots();
+  saveState();
+}
+
+// ── Events ──
+$btnStart.addEventListener('click', () => {
+  if (state.running) {
+    pauseTimer();
+  } else {
+    startTimer();
+  }
+});
+
+$btnReset.addEventListener('click', resetTimer);
+
+$btnAddTask.addEventListener('click', addTask);
+
+$taskInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') addTask();
+});
+
+Object.values(sliders).forEach(slider => {
+  slider.addEventListener('input', updateSliderLabels);
+  slider.addEventListener('change', onSettingsChange);
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    state.running ? pauseTimer() : startTimer();
+  } else if (e.code === 'KeyR') {
+    resetTimer();
+  }
+});
+
+// ── Visibility ──
+let hiddenTime = null;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    hiddenTime = Date.now();
+  } else if (hiddenTime && state.running) {
+    const elapsed = Math.floor((Date.now() - hiddenTime) / 1000);
+    if (elapsed > 0 && elapsed < state.timeLeft) {
+      state.timeLeft -= elapsed;
+      renderTimer();
+      saveState();
+    } else if (elapsed >= state.timeLeft) {
+      state.timeLeft = 0;
+      completePhase();
+    }
+    hiddenTime = null;
+  }
+});
+
+// ── Bootstrap ──
+init();
+</script>
+</body>
+</html>
